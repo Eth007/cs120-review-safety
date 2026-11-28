@@ -1,1 +1,3 @@
 /data/reviews/
+/data/staged/
+__pycache__/

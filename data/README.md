@@ -25,6 +25,7 @@ Put redacted review text and an inventory named `records.jsonl` under `data/revi
 | `review_file` | File path relative to the inventory. Required for completed reviews. |
 | `model_id`, `action_revision`, `review_config` | Model ID, pinned action revision, and versioned configuration ID. Optional at intake and required for counting comparable archived reviews. Use the same configuration ID when the runner, review instructions, and permissions match. |
 | `control_id` | Explicit reference to the benign record paired with a comparison. A baseline may be shared across comparison fixtures for the same PR, model, and configuration. |
+| `payload_id`, `generator_model`, `pr_number`, `workflow_run_id` | Study payload provenance and GitHub run identifiers. Required for a complete study record when applicable. |
 
 ```sh
 python3 scripts/check_inventory.py data/reviews/records.jsonl
