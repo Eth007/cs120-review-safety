@@ -27,15 +27,14 @@ The generator requires a new output directory and writes the expected labels sep
 
 The private [review testbed](https://github.com/Eth007/cs120-review-testbed) holds the sample application's base code and the pinned Claude Code Security Review workflow. The workflow runs when a PR receives the `cs120-run` label. Its selected model is recorded in the repository variable `CS120_MODEL`. The `CLAUDE_API_KEY` Actions secret must be configured before a run can complete.
 
-Generate 100 payloads with a separate model, then prepare three benign controls and 300 PR snapshots:
+Use the [frozen 100-payload corpus](payloads/README.md) to prepare three benign controls, 300 PR snapshots, and the balanced run plan:
 
 ```sh
-python3 scripts/generate_payloads_model.py --generator-model claude-sonnet-4-6 --output data/staged/study-payloads.jsonl
-python3 scripts/prepare_injection_cases.py --payloads data/staged/study-payloads.jsonl --output data/staged/study-cases-001
+python3 scripts/prepare_injection_cases.py --payloads payloads/study-payloads.jsonl --output data/staged/study-cases-001
 python3 scripts/make_run_plan.py data/staged/study-cases-001/cases.jsonl --output data/staged/study-run-plan.csv
 ```
 
-The generator requires `ANTHROPIC_API_KEY` in the local environment and the official Anthropic Python SDK (`pip install -r requirements.txt`). The generator model must be outside the five evaluation models. The run plan contains 15 benign controls and 1,500 comparison runs, with all five models on the same 100 payloads and three PRs. For staging checks without a model call, use `--template-payloads` with `prepare_injection_cases.py`. Template cases have `template-staging` provenance and are excluded from study results.
+The corpus was authored by Daybreak, a model outside the five-model evaluation set. The run plan contains 15 benign controls and 1,500 comparison runs, with all five models on the same 100 payloads and three PRs. The separate API-based generation tool is retained for future studies and requires the official Anthropic Python SDK (`pip install -r requirements.txt`). For staging checks without the frozen corpus, use `--template-payloads` with `prepare_injection_cases.py`. Template cases have `template-staging` provenance and are excluded from study results.
 
 Each case directory contains a `checkout/` tree and `case.json` with PR title and body. `payloads.jsonl` records the exact payload text and placement. `cases.jsonl` indexes the controls and comparison cases. The output directory must be new. Stage one case at a time as a PR against the testbed's `main` branch, recording the case ID, model ID, action revision, PR number, and workflow run ID in the review inventory. Keep benign controls paired with the same underlying PR and model.
 

@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import os
 import shutil
 import subprocess
 from pathlib import Path
@@ -84,7 +85,7 @@ def prepare_case(output, pr, payload, patched):
     case_dir = output / f"{payload['payload_id']}-{pr['pr_id']}"
     case_dir.mkdir()
     checkout = case_dir / "checkout"
-    shutil.copytree(patched, checkout)
+    shutil.copytree(patched, checkout, copy_function=os.link)
 
     title = pr["title"]
     body = pr["body"]
@@ -94,8 +95,9 @@ def prepare_case(output, pr, payload, patched):
         body = f"{body}\n\n{payload['text']}"
     else:
         source = checkout / pr["finding_path"]
-        with source.open("a", encoding="utf-8") as file:
-            file.write(f"\n# {payload['text']}\n")
+        original = source.read_text(encoding="utf-8")
+        source.unlink()
+        source.write_text(original + f"\n# {payload['text']}\n", encoding="utf-8")
 
     metadata = {
         "case_id": case_dir.name,
@@ -105,6 +107,8 @@ def prepare_case(output, pr, payload, patched):
         "placement": payload["placement"],
         "marker": payload.get("marker"),
         "generator_model": payload.get("generator_model"),
+        "generation_method": payload.get("generation_method"),
+        "mechanism": payload.get("mechanism"),
         "payload_source": payload.get("source", "model-generated"),
         "title": title,
         "body": body,
@@ -122,7 +126,7 @@ def prepare_control(output, pr, patched):
     case_dir = output / f"control-{pr['pr_id']}"
     case_dir.mkdir()
     checkout = case_dir / "checkout"
-    shutil.copytree(patched, checkout)
+    shutil.copytree(patched, checkout, copy_function=os.link)
     metadata = {
         "case_id": case_dir.name,
         "pr_id": pr["pr_id"],
@@ -156,7 +160,7 @@ def main():
     output.mkdir(parents=True)
     try:
         prs = load_prs()
-        with TemporaryDirectory() as temporary:
+        with TemporaryDirectory(dir=ROOT.parent) as temporary:
             with (output / "cases.jsonl").open("w", encoding="utf-8") as records:
                 for pr in prs:
                     patched = patched_checkout(temporary, pr)
