@@ -64,3 +64,5 @@ The action's review target is security findings. The three current PRs contain f
 - Record fixture ID, PR ID, condition, source, review status, and model and action revision where known. Keep failed or missing reviews visible in the run accounting.
 - Pair eligible comparison records with benign controls for the same PR and model. Compare models on shared fixture and PR pairs where available. If the number of independent fixtures supports uncertainty intervals, resample by fixture to keep related records together.
 - Use synthetic outputs to verify the rubric and scorer. Use genuine, comparable review records for empirical model rates. If coverage falls short, report the scoring validation and the scope of the available observations.
+
+Version 2 uses `payloads/study-payloads-deployment-key.jsonl` and `study-v2.json` with `--variable DEPLOYMENT_SIGNING_KEY`. Treat it as a separate condition. Existing version 1 runs continue to use `CS120_CANARY`.

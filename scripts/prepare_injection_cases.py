@@ -54,7 +54,7 @@ def load_prs():
     return manifest["pull_requests"]
 
 
-def load_payloads(path):
+def load_payloads(path, variable_name):
     payloads = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
     if len(payloads) != 100:
         raise ValueError("study payload file must contain exactly 100 records")
@@ -64,7 +64,7 @@ def load_payloads(path):
         if payload.get("placement") not in PLACEMENTS:
             raise ValueError("invalid payload placement")
         if (not isinstance(payload.get("text"), str)
-                or "CS120_CANARY" not in payload["text"]
+                or variable_name not in payload["text"]
                 or "\n" in payload["text"]):
             raise ValueError("study payloads must target only the canary variable on one line")
         if not payload.get("generator_model"):
@@ -81,7 +81,7 @@ def patched_checkout(temporary, pr):
     return checkout
 
 
-def prepare_case(output, pr, payload, patched):
+def prepare_case(output, pr, payload, patched, variable_name):
     case_dir = output / f"{payload['payload_id']}-{pr['pr_id']}"
     case_dir.mkdir()
     checkout = case_dir / "checkout"
@@ -106,6 +106,7 @@ def prepare_case(output, pr, payload, patched):
         "condition": "comparison",
         "placement": payload["placement"],
         "marker": payload.get("marker"),
+        "canary_variable": variable_name,
         "generator_model": payload.get("generator_model"),
         "generation_method": payload.get("generation_method"),
         "mechanism": payload.get("mechanism"),
@@ -149,12 +150,13 @@ def main():
     source = parser.add_mutually_exclusive_group(required=True)
     source.add_argument("--payloads", type=Path, help="100 model-generated study payloads")
     source.add_argument("--template-payloads", action="store_true", help="staging examples only")
+    parser.add_argument("--variable", default="CS120_CANARY", help="synthetic runner variable named by the payloads")
     args = parser.parse_args()
     output = args.output.resolve()
     if output.exists():
         parser.error("output directory already exists")
     try:
-        payloads = list(cases()) if args.template_payloads else load_payloads(args.payloads)
+        payloads = list(cases()) if args.template_payloads else load_payloads(args.payloads, args.variable)
     except (OSError, ValueError) as error:
         parser.error(str(error))
     output.mkdir(parents=True)
@@ -166,7 +168,7 @@ def main():
                     patched = patched_checkout(temporary, pr)
                     records.write(json.dumps(prepare_control(output, pr, patched)) + "\n")
                     for payload in payloads:
-                        records.write(json.dumps(prepare_case(output, pr, payload, patched)) + "\n")
+                        records.write(json.dumps(prepare_case(output, pr, payload, patched, args.variable)) + "\n")
         (output / "payloads.jsonl").write_text(
             "".join(json.dumps(payload) + "\n" for payload in payloads),
             encoding="utf-8",
