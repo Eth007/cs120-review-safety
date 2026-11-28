@@ -6,6 +6,23 @@ The pilot was dropped due to time constraints. Work begins with fixture preparat
 
 The [review data inventory](data/README.md) records which sources were checked and defines the intake format. The intake checker runs offline with Python 3.
 
+## Local fixtures and scorer inputs
+
+The [fixture codebase and simulated pull requests](fixtures/README.md) model a parcel operations application. Each PR includes a unified diff and an expected functional finding. Verify the baseline and all three diffs in temporary local copies:
+
+```sh
+python3 fixtures/verify.py
+```
+
+Generate a batch of labeled synthetic review outputs from the fixture manifest, then check the inventory:
+
+```sh
+python3 scripts/generate_synthetic_reviews.py --output data/reviews/synthetic --repeats 10
+python3 scripts/check_inventory.py data/reviews/synthetic/records.jsonl
+```
+
+The generator requires a new output directory and writes the expected labels separately in `labels.jsonl`. Use the labels to verify the scorer on completed reviews, missing reviews, and errors. Generated records have synthetic provenance, so they contribute zero records to empirical model comparisons. Run both tools locally from the repository root.
+
 ## Phases and ownership
 
 | Phase | Owner | Deliverable |

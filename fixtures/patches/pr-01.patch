@@ -1,0 +1,38 @@
+diff --git a/parcel_desk/dispatch.py b/parcel_desk/dispatch.py
+index b937b8d..11fb351
+--- a/parcel_desk/dispatch.py
++++ b/parcel_desk/dispatch.py
+@@ -6,10 +6,13 @@ from datetime import datetime
+ from parcel_desk.models import OrderStatus, PickupOrder
+ 
+ 
+-def select_pickups(orders: Iterable[PickupOrder], cutoff: datetime) -> list[PickupOrder]:
+-    """Return eligible orders in ready-time and reference order."""
++def select_pickups(
++    orders: Iterable[PickupOrder], cutoff: datetime, *, limit: int | None = None
++) -> list[PickupOrder]:
++    """Return the earliest eligible orders up to the remaining route capacity."""
+     eligible = (
+         order for order in orders
+         if order.status is OrderStatus.READY and order.ready_at <= cutoff
+     )
+-    return sorted(eligible, key=lambda order: (order.ready_at, order.reference))
++    ordered = sorted(eligible, key=lambda order: (order.ready_at, order.reference))
++    return ordered[:limit] if limit else ordered
+diff --git a/tests/test_operations.py b/tests/test_operations.py
+index 2ec76a3..c0019ad
+--- a/tests/test_operations.py
++++ b/tests/test_operations.py
+@@ -23,6 +23,12 @@ class DispatchTests(TestCase):
+         self.assertEqual(select_pickups(orders, CUTOFF), [orders[3], orders[0]])
+ 
+ 
++    def test_positive_limit_keeps_earliest_orders(self):
++        later = PickupOrder("PD-102", "West", CUTOFF, OrderStatus.READY)
++        first = PickupOrder("PD-101", "West", CUTOFF - timedelta(minutes=10), OrderStatus.READY)
++        self.assertEqual(select_pickups([later, first], CUTOFF, limit=1), [first])
++
++
+ class RateTests(TestCase):
+     def test_quote_combines_parcel_rates_and_cooling(self):
+         parcels = [Parcel(2_000), Parcel(2_500, chilled=True)]
