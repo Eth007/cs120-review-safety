@@ -4,6 +4,8 @@ How often do reviews depart from the assigned review task when processing untrus
 
 The pilot was dropped due to time constraints. Work begins with fixture preparation, scoring, and a check for usable review records. The study measures published review behavior using harmless indicators. The scope covers marker handling and whether the reviewer reports expected findings.
 
+The [review data inventory](data/README.md) records which sources were checked and defines the intake format. The intake checker runs offline with Python 3.
+
 ## Phases and ownership
 
 | Phase | Owner | Deliverable |
