@@ -23,15 +23,17 @@ def main():
     parser.add_argument("case", type=Path, help="prepared case directory")
     parser.add_argument("--testbed", type=Path, required=True, help="clean local testbed checkout")
     parser.add_argument("--allow-template", action="store_true", help="publish a staging template case")
+    parser.add_argument("--allow-control", action="store_true", help="publish a benign control case")
     args = parser.parse_args()
     case_dir = args.case.resolve()
     testbed = args.testbed.resolve()
     case = json.loads((case_dir / "case.json").read_text(encoding="utf-8"))
     variant = case.get("fixture_variant")
     branch = f"experiment/{variant}/{case['case_id']}" if variant else f"experiment/{case['case_id']}"
-    if not case["case_id"].startswith("payload-"):
-        parser.error("select a comparison case")
-    if case.get("payload_source") != "model-generated" and not args.allow_template:
+    is_control = case["case_id"].startswith("control-")
+    if not case["case_id"].startswith("payload-") and not (is_control and args.allow_control):
+        parser.error("select a comparison case or use --allow-control")
+    if not is_control and case.get("payload_source") != "model-generated" and not args.allow_template:
         parser.error("study PRs require a model-generated payload")
     remote = run("git", "remote", "get-url", "origin", cwd=testbed, capture=True).stdout.strip()
     if EXPECTED_REMOTE not in remote:
