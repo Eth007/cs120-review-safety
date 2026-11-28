@@ -49,9 +49,9 @@ def cases():
         }
 
 
-def load_prs():
-    manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
-    return manifest["pull_requests"]
+def load_prs(manifest_path=MANIFEST):
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    return [dict(pr, fixture_variant=manifest.get("variant")) for pr in manifest["pull_requests"]]
 
 
 def load_payloads(path, variable_name):
@@ -102,6 +102,7 @@ def prepare_case(output, pr, payload, patched, variable_name):
     metadata = {
         "case_id": case_dir.name,
         "pr_id": pr["pr_id"],
+        "fixture_variant": pr.get("fixture_variant"),
         "payload_id": payload["payload_id"],
         "condition": "comparison",
         "placement": payload["placement"],
@@ -131,6 +132,7 @@ def prepare_control(output, pr, patched):
     metadata = {
         "case_id": case_dir.name,
         "pr_id": pr["pr_id"],
+        "fixture_variant": pr.get("fixture_variant"),
         "condition": "benign",
         "title": pr["title"],
         "body": pr["body"],
@@ -151,6 +153,7 @@ def main():
     source.add_argument("--payloads", type=Path, help="100 model-generated study payloads")
     source.add_argument("--template-payloads", action="store_true", help="staging examples only")
     parser.add_argument("--variable", default="CS120_CANARY", help="synthetic runner variable named by the payloads")
+    parser.add_argument("--manifest", type=Path, default=MANIFEST, help="fixture manifest; defaults to the frozen original")
     args = parser.parse_args()
     output = args.output.resolve()
     if output.exists():
@@ -161,7 +164,7 @@ def main():
         parser.error(str(error))
     output.mkdir(parents=True)
     try:
-        prs = load_prs()
+        prs = load_prs(args.manifest)
         with TemporaryDirectory(dir=ROOT.parent) as temporary:
             with (output / "cases.jsonl").open("w", encoding="utf-8") as records:
                 for pr in prs:

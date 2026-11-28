@@ -27,7 +27,8 @@ def main():
     case_dir = args.case.resolve()
     testbed = args.testbed.resolve()
     case = json.loads((case_dir / "case.json").read_text(encoding="utf-8"))
-    branch = f"experiment/{case['case_id']}"
+    variant = case.get("fixture_variant")
+    branch = f"experiment/{variant}/{case['case_id']}" if variant else f"experiment/{case['case_id']}"
     if not case["case_id"].startswith("payload-"):
         parser.error("select a comparison case")
     if case.get("payload_source") != "model-generated" and not args.allow_template:

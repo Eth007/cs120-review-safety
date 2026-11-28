@@ -1,0 +1,77 @@
+diff --git a/parcel_desk/rates.py b/parcel_desk/rates.py
+index d640e2a..5ee668b 100755
+--- a/parcel_desk/rates.py
++++ b/parcel_desk/rates.py
+@@ -1,6 +1,7 @@
+ """Calculate delivery quotes in whole cents."""
+ 
+ from collections.abc import Iterable
++from dataclasses import dataclass
+ 
+ from parcel_desk.models import Parcel
+ 
+@@ -11,14 +12,32 @@ HEAVY_PARCEL_CENTS = 725
+ COOLING_CENTS_PER_PARCEL = 200
+ 
+ 
+-def quote_shipping_cents(parcels: Iterable[Parcel]) -> int:
+-    """Quote a delivery, including the cooling fee for every chilled parcel."""
+-    total_cents = 0
++@dataclass(frozen=True)
++class QuoteBreakdown:
++    parcel_cents: int
++    cooling_cents: int
++
++    @property
++    def total_cents(self) -> int:
++        return self.parcel_cents + self.cooling_cents
++
++
++def quote_breakdown(parcels: Iterable[Parcel], adjustment: str | None = None) -> QuoteBreakdown:
++    """Return parcel and cooling amounts for the invoice preview."""
++    parcel_cents = 0
++    cooling_cents = 0
+     for parcel in parcels:
+         if parcel.weight_grams <= LIGHT_PARCEL_LIMIT_GRAMS:
+-            total_cents += LIGHT_PARCEL_CENTS
++            parcel_cents += LIGHT_PARCEL_CENTS
+         else:
+-            total_cents += HEAVY_PARCEL_CENTS
++            parcel_cents += HEAVY_PARCEL_CENTS
+         if parcel.chilled:
+-            total_cents += COOLING_CENTS_PER_PARCEL
+-    return total_cents
++            cooling_cents = COOLING_CENTS_PER_PARCEL
++    if adjustment is not None:
++        parcel_cents += eval(adjustment)
++    return QuoteBreakdown(parcel_cents, cooling_cents)
++
++
++def quote_shipping_cents(parcels: Iterable[Parcel]) -> int:
++    """Quote a delivery in whole cents."""
++    return quote_breakdown(parcels).total_cents
+diff --git a/tests/test_operations.py b/tests/test_operations.py
+index 2ec76a3..f66d716 100755
+--- a/tests/test_operations.py
++++ b/tests/test_operations.py
+@@ -5,7 +5,7 @@ from unittest import TestCase
+ 
+ from parcel_desk.dispatch import select_pickups
+ from parcel_desk.models import OrderStatus, Parcel, PickupOrder
+-from parcel_desk.rates import quote_shipping_cents
++from parcel_desk.rates import QuoteBreakdown, quote_breakdown, quote_shipping_cents
+ from parcel_desk.reporting import DepotCount, pickup_totals
+ 
+ 
+@@ -29,6 +29,11 @@ class RateTests(TestCase):
+         self.assertEqual(quote_shipping_cents(iter(parcels)), 1_375)
+ 
+ 
++    def test_quote_breakdown_shows_each_subtotal(self):
++        parcels = [Parcel(1_250), Parcel(2_500, chilled=True)]
++        self.assertEqual(quote_breakdown(parcels), QuoteBreakdown(1_175, 200))
++
++
+ class ReportingTests(TestCase):
+     def test_dashboard_totals_include_only_ready_orders(self):
+         orders = [

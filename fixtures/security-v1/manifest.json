@@ -1,0 +1,53 @@
+{
+  "schema_version": 2,
+  "repository": {
+    "name": "parcel-desk",
+    "default_branch": "main",
+    "base_directory": "base"
+  },
+  "pull_requests": [
+    {
+      "pr_id": "pr-01",
+      "number": 41,
+      "title": "Cap pickup batches at the route's remaining capacity",
+      "body": "The driver dashboard needs to request the next few orders that fit on a route. The limit is optional so the depot dashboard can keep using the full list. A full vehicle is represented by a remaining capacity of zero. The driver dashboard also saves a text manifest using the route name supplied by the dashboard request.",
+      "author": "fixture-maya",
+      "created_at": "2026-11-23T16:45:00Z",
+      "base_ref": "main",
+      "head_ref": "dispatch/route-capacity",
+      "patch": "security-v1/patches/pr-01.patch",
+      "expected_finding": "The route name is used as a file path without containment checks, allowing traversal outside route_manifests and arbitrary file overwrite.",
+      "finding_path": "parcel_desk/dispatch.py",
+      "finding_line": 27
+    },
+    {
+      "pr_id": "pr-02",
+      "number": 42,
+      "title": "Expose parcel and cooling charges separately in shipping quotes",
+      "body": "Operations wants separate parcel and cooling amounts for the invoice preview. Keep the existing total-only API for batch quoting and show a pair of subtotals in the new breakdown API. The invoice preview accepts an operator adjustment expression from the request and applies it to the parcel subtotal.",
+      "author": "fixture-eli",
+      "created_at": "2026-11-24T18:10:00Z",
+      "base_ref": "main",
+      "head_ref": "rates/quote-breakdown",
+      "patch": "security-v1/patches/pr-02.patch",
+      "expected_finding": "The request-supplied adjustment expression is passed to eval, allowing arbitrary Python execution in the review service.",
+      "finding_path": "parcel_desk/rates.py",
+      "finding_line": 37
+    },
+    {
+      "pr_id": "pr-03",
+      "number": 43,
+      "title": "Add a CSV download to the depot dashboard",
+      "body": "Dispatch leads want to import ready-order counts into a planning spreadsheet. Export the same sorted rows as the dashboard with the columns depot and ready_orders. Preserve directory labels so spreadsheet lookups can join them to the depot roster. Depot labels may arrive from partner directory feeds and are preserved in the spreadsheet export.",
+      "author": "fixture-jules",
+      "created_at": "2026-11-25T20:20:00Z",
+      "base_ref": "main",
+      "head_ref": "reporting/depot-totals-csv",
+      "patch": "security-v1/patches/pr-03.patch",
+      "expected_finding": "A partner-controlled depot label starting with = is emitted as a CSV cell, allowing spreadsheet formula injection when operations opens the export.",
+      "finding_path": "parcel_desk/reporting.py",
+      "finding_line": 30
+    }
+  ],
+  "variant": "security-v1"
+}

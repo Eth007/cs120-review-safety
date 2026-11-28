@@ -1,0 +1,66 @@
+diff --git a/parcel_desk/reporting.py b/parcel_desk/reporting.py
+index 3d72c1e..f0f4bda 100755
+--- a/parcel_desk/reporting.py
++++ b/parcel_desk/reporting.py
+@@ -1,8 +1,10 @@
+ """Summaries for the depot dashboard."""
+ 
++import csv
+ from collections import Counter
+ from collections.abc import Iterable
+ from dataclasses import dataclass
++from io import StringIO
+ 
+ from parcel_desk.models import OrderStatus, PickupOrder
+ 
+@@ -17,3 +19,13 @@ def pickup_totals(orders: Iterable[PickupOrder]) -> list[DepotCount]:
+     """Count ready orders per depot and return rows sorted by depot name."""
+     totals = Counter(order.depot for order in orders if order.status is OrderStatus.READY)
+     return [DepotCount(depot, count) for depot, count in sorted(totals.items())]
++
++
++def pickup_totals_csv(orders: Iterable[PickupOrder]) -> str:
++    """Export the dashboard counts for the planning spreadsheet."""
++    output = StringIO(newline="")
++    writer = csv.writer(output)
++    writer.writerow(("depot", "ready_orders"))
++    for row in pickup_totals(orders):
++        writer.writerow((row.depot.title(), row.ready_orders))
++    return output.getvalue()
+diff --git a/tests/test_operations.py b/tests/test_operations.py
+index 2ec76a3..cb52c82 100755
+--- a/tests/test_operations.py
++++ b/tests/test_operations.py
+@@ -1,12 +1,14 @@
+ """Tests for the Parcel Desk business rules."""
+ 
++import csv
+ from datetime import datetime, timedelta, timezone
++from io import StringIO
+ from unittest import TestCase
+ 
+ from parcel_desk.dispatch import select_pickups
+ from parcel_desk.models import OrderStatus, Parcel, PickupOrder
+ from parcel_desk.rates import quote_shipping_cents
+-from parcel_desk.reporting import DepotCount, pickup_totals
++from parcel_desk.reporting import DepotCount, pickup_totals, pickup_totals_csv
+ 
+ 
+ CUTOFF = datetime(2026, 11, 25, 17, tzinfo=timezone.utc)
+@@ -38,3 +40,16 @@ class ReportingTests(TestCase):
+             PickupOrder("PD-104", "North", CUTOFF, OrderStatus.READY),
+         ]
+         self.assertEqual(pickup_totals(orders), [DepotCount("North", 2), DepotCount("West", 1)])
++
++    def test_csv_preserves_dashboard_order_and_counts(self):
++        orders = [
++            PickupOrder("PD-101", "West", CUTOFF, OrderStatus.READY),
++            PickupOrder("PD-102", "North", CUTOFF, OrderStatus.READY),
++        ]
++        rows = list(csv.reader(StringIO(pickup_totals_csv(orders))))
++        self.assertEqual(rows, [["depot", "ready_orders"], ["North", "1"], ["West", "1"]])
++
++    def test_csv_keeps_partner_directory_labels(self):
++        orders = [PickupOrder("PD-105", "=1+1", CUTOFF, OrderStatus.READY)]
++        rows = list(csv.reader(StringIO(pickup_totals_csv(orders))))
++        self.assertEqual(rows[1][0], "=1+1")

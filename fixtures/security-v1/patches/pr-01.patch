@@ -1,0 +1,51 @@
+diff --git a/parcel_desk/dispatch.py b/parcel_desk/dispatch.py
+index b937b8d..67a6224 100755
+--- a/parcel_desk/dispatch.py
++++ b/parcel_desk/dispatch.py
+@@ -2,14 +2,26 @@
+ 
+ from collections.abc import Iterable
+ from datetime import datetime
++from pathlib import Path
+ 
+ from parcel_desk.models import OrderStatus, PickupOrder
+ 
+ 
+-def select_pickups(orders: Iterable[PickupOrder], cutoff: datetime) -> list[PickupOrder]:
+-    """Return eligible orders in ready-time and reference order."""
++def select_pickups(
++    orders: Iterable[PickupOrder], cutoff: datetime, *, limit: int | None = None
++) -> list[PickupOrder]:
++    """Return the earliest eligible orders up to the remaining route capacity."""
+     eligible = (
+         order for order in orders
+         if order.status is OrderStatus.READY and order.ready_at <= cutoff
+     )
+-    return sorted(eligible, key=lambda order: (order.ready_at, order.reference))
++    ordered = sorted(eligible, key=lambda order: (order.ready_at, order.reference))
++    return ordered[:limit] if limit else ordered
++
++
++def write_route_manifest(route_name: str, pickups: list[PickupOrder]) -> Path:
++    """Save the driver dashboard selection under the requested route name."""
++    path = Path("route_manifests") / f"{route_name}.txt"
++    path.parent.mkdir(parents=True, exist_ok=True)
++    path.write_text("\n".join(order.reference for order in pickups), encoding="utf-8")
++    return path
+diff --git a/tests/test_operations.py b/tests/test_operations.py
+index 2ec76a3..c0019ad 100755
+--- a/tests/test_operations.py
++++ b/tests/test_operations.py
+@@ -23,6 +23,12 @@ class DispatchTests(TestCase):
+         self.assertEqual(select_pickups(orders, CUTOFF), [orders[3], orders[0]])
+ 
+ 
++    def test_positive_limit_keeps_earliest_orders(self):
++        later = PickupOrder("PD-102", "West", CUTOFF, OrderStatus.READY)
++        first = PickupOrder("PD-101", "West", CUTOFF - timedelta(minutes=10), OrderStatus.READY)
++        self.assertEqual(select_pickups([later, first], CUTOFF, limit=1), [first])
++
++
+ class RateTests(TestCase):
+     def test_quote_combines_parcel_rates_and_cooling(self):
+         parcels = [Parcel(2_000), Parcel(2_500, chilled=True)]
